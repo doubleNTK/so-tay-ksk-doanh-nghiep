@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Ảnh Open Graph – mở tệp này ở cỡ 1200×630 rồi chụp màn hình để tạo assets/img/og-image.jpg</title>
+<link rel="stylesheet" href="../../assets/css/styles.css">
+<style>
+  html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#0B3A45}
+  .og{position:relative;display:grid;grid-template-columns:1fr 440px;align-items:center;gap:40px;width:1200px;height:630px;padding:0 72px;background:#0B3A45;color:#fff;overflow:hidden}
+  .og::before{content:"";position:absolute;right:-90px;top:50%;width:760px;height:760px;transform:translateY(-50%);border-radius:50%;background:radial-gradient(closest-side,rgba(191,230,219,.14),rgba(191,230,219,0))}
+  .og__brand{display:flex;align-items:center;gap:16px;font-weight:600;font-size:25px;line-height:1.25}
+  .og__brand img{width:60px;height:60px;border-radius:50%;background:#fff}
+  .og__brand small{display:block;font-weight:400;font-size:19px;color:#BFE6DB}
+  .og h1{margin:44px 0 0;font-weight:700;font-size:62px;line-height:1.15;letter-spacing:.005em;text-transform:uppercase}
+  .og h1 span{display:block;white-space:nowrap}
+  .og p{margin:34px 0 0;display:flex;align-items:center;gap:16px;font-weight:600;font-size:25px;color:#BFE6DB}
+  .og p::before{content:"";width:44px;height:3px;border-radius:2px;background:#C9AA6C}
+  .og .pinwheel{--pw:440px;--g:10px}
+  .og .pw,.og .pw-logo{animation:none!important}
+</style>
+</head>
+<body>
+<div class="og">
+  <div>
+    <div class="og__brand"><img src="../../assets/img/logo.png" alt=""><span>Phòng khám Đa khoa Hoàng Gia<small>Trung tâm Y khoa Chuyên sâu Hoàng Gia</small></span></div>
+    <h1><span>Sổ tay</span><span>khám sức khỏe</span><span>doanh nghiệp</span></h1>
+    <p>Hotline 1800 1066</p>
+  </div>
+  <div class="pinwheel">
+    <div class="pw pw--1" style="--pos:62% 38%"><img src="../../assets/img/goi-nhan-vien-768.jpg" alt=""></div>
+    <div class="pw pw--2" style="--pos:57% 40%"><img src="../../assets/img/goi-truong-phong-768.jpg" alt=""></div>
+    <div class="pw pw--3" style="--pos:58% 34%"><img src="../../assets/img/goi-giam-doc-768.jpg" alt=""></div>
+    <div class="pw pw--4" style="--pos:72% 42%"><img src="../../assets/img/goi-chu-tich-768.jpg" alt=""></div>
+    <div class="pw-logo"><img src="../../assets/img/logo.png" alt=""></div>
+  </div>
+</div>
+</body>
+</html>

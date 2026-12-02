@@ -1,0 +1,12 @@
+{
+  "name": "Sổ tay khám sức khỏe doanh nghiệp – Phòng khám Đa khoa Hoàng Gia",
+  "short_name": "Sổ tay KSK",
+  "lang": "vi",
+  "start_url": "./",
+  "display": "browser",
+  "background_color": "#0B3A45",
+  "theme_color": "#0B3A45",
+  "icons": [
+    { "src": "assets/img/icon-192.png", "sizes": "192x192", "type": "image/png" }
+  ]
+}
