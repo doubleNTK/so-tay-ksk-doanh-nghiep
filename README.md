@@ -12,10 +12,11 @@ assets/css/styles.css   Toàn bộ giao diện (mobile-first, có mục lục �
 assets/js/app.js        Mục lục, thẻ chọn gói, chọn đối tượng, nhạc nền, thanh tiến độ
 assets/img/             Ảnh AVIF / WebP / JPEG, logo, favicon, ảnh Open Graph
 assets/fonts/           Phông Be Vietnam Pro (giấy phép OFL, xem OFL.txt)
-assets/audio/           Nhạc nền (chỉ tải khi người dùng bật)
+assets/audio/           Nhạc nền chung + 4 bản theo gói (chỉ tải khi người dùng bật)
 tools/build.py          Dựng lại index.html từ data/goi-kham.json
 tools/icons.json        Bộ biểu tượng Lucide (giấy phép ISC, xem LUCIDE-LICENSE.txt)
 tools/og/og.html        Mẫu ảnh Open Graph 1200×630
+tools/nhac/soan-nhac.js Soạn lại 4 bản nhạc theo gói (assets/audio/goi-*.wav)
 ```
 
 ## Sửa nội dung
@@ -54,6 +55,19 @@ python3 -m http.server 8000
 ```
 
 rồi mở `http://localhost:8000`. Mở thẳng `index.html` cũng được.
+
+## Nhạc nền
+
+Nhạc mặc định tắt. Khi bật, trang tự đổi bản nhạc theo gói đang xem (thẻ gói ở
+chương "Các gói khám", hoặc thẻ gói đang chọn ở "Danh mục khám"); các chỗ khác và
+bảng "So sánh 4 gói" dùng `nhac-nen.mp3`. Bản nhạc chuyển dần qua nhau, không bị ngắt.
+
+Bốn bản `goi-nhan-vien.wav`, `goi-truong-phong.wav`, `goi-giam-doc.wav`,
+`goi-chu-tich.wav` được tổng hợp hoàn toàn bằng mã, không dùng mẫu âm thanh nào nên
+không vướng bản quyền. Muốn sửa giai điệu, nhịp hay hợp âm thì sửa
+`tools/nhac/soan-nhac.js` rồi chạy `node tools/nhac/soan-nhac.js` (cần Node.js).
+Danh sách tệp nhạc nằm ở biến `TRACKS` trong `assets/js/app.js`; nếu sửa `app.js`
+thì chạy lại `build.py` để đổi mã phiên bản `?v=`.
 
 ## Ảnh Open Graph
 

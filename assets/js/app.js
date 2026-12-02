@@ -59,6 +59,7 @@
     function setCurrent(id) {
       if (id === current) { return; }
       current = id;
+      musicFollow();
       spyLinks.forEach(function (a) {
         if (a.getAttribute('data-spy') === id) { a.setAttribute('aria-current', 'true'); } else { a.removeAttribute('aria-current'); }
       });
@@ -133,6 +134,7 @@
         if (panels[j]) { panels[j].classList.toggle('is-active', on); }
       });
       if (section) { section.setAttribute('data-view', tabs[i].getAttribute('data-view') || 'pkg'); }
+      musicFollow();
       /* đưa thẻ đang chọn vào giữa dải thẻ trên điện thoại (chỉ cuộn ngang, không cuộn trang) */
       var t = tabs[i];
       if (tablist.scrollWidth > tablist.clientWidth) {
@@ -197,30 +199,221 @@
       diffOnly.addEventListener('change', function () { section.classList.toggle('diff-only', diffOnly.checked); });
     }
 
-    /* ---------- Nhạc nền: mặc định tắt, chỉ phát khi người dùng bật ---------- */
+    /* ---------- Nhạc nền: mặc định tắt, chỉ phát khi người dùng bật ----------
+       Mỗi gói có một bản nhạc riêng (assets/audio/goi-*.wav). Đang xem thẻ gói ở chương
+       "Các gói khám" hoặc đang mở danh mục của một gói thì phát bản của gói đó; các chỗ
+       khác (và bảng So sánh 4 gói) phát bản nhạc chung. Đổi bản thì nhạc chuyển dần (crossfade). */
     var audio = $('#nhac-nen');
     var musicButtons = $$('[data-music]');
+    var TRACKS = {
+      'chung': audio ? audio.getAttribute('src') : 'assets/audio/nhac-nen.mp3',
+      'nhan-vien': 'assets/audio/goi-nhan-vien.wav',
+      'truong-phong': 'assets/audio/goi-truong-phong.wav',
+      'giam-doc': 'assets/audio/goi-giam-doc.wav',
+      'chu-tich': 'assets/audio/goi-chu-tich.wav'
+    };
+    var LEVEL = 0.28;
+    var musicOn = false;
+    var engine = null;
+    var followTimer = null;
+    var cardsHere = [];   /* thẻ gói đang nằm ở giữa màn hình */
+    var cardHover = null; /* thẻ gói đang trỏ chuột (màn hình rộng, nhiều thẻ cùng hàng) */
+
+    function trackWanted() {
+      if (current === 'cac-goi-kham') {
+        if (cardHover) { return cardHover; }
+        if (cardsHere.length === 1) { return cardsHere[0]; }
+      }
+      if (current === 'danh-muc-kham') {
+        for (var i = 0; i < tabs.length; i++) {
+          if (tabs[i].getAttribute('aria-selected') === 'true') {
+            var k = (tabs[i].getAttribute('aria-controls') || '').replace(/^danh-muc-/, '');
+            if (k !== 'chung' && TRACKS[k]) { return k; }
+          }
+        }
+      }
+      return 'chung';
+    }
+    /* được gọi khi đổi chương, đổi thẻ gói, cuộn qua thẻ gói; chờ một nhịp để khỏi đổi nhạc liên tục khi cuộn nhanh */
+    function musicFollow(now) {
+      if (!engine || !musicOn) { return; }
+      window.clearTimeout(followTimer);
+      var go = function () { if (musicOn) { engine.fadeTo(trackWanted()); } };
+      if (now === true) { go(); } else { followTimer = window.setTimeout(go, 450); }
+    }
+
+    /* Cách 1: Web Audio (mặc định). Điều chỉnh âm lượng bằng GainNode nên chuyển nhạc mượt cả trên iPhone. */
+    function webAudioEngine(AC) {
+      var ctx = null;
+      var buffers = {};
+      var voices = {};
+      var playing = null;
+      function load(key) {
+        if (!buffers[key]) {
+          buffers[key] = window.fetch(TRACKS[key]).then(function (r) {
+            if (!r.ok) { throw new Error('Không tải được ' + TRACKS[key]); }
+            return r.arrayBuffer();
+          }).then(function (ab) {
+            return new Promise(function (res, rej) { ctx.decodeAudioData(ab, res, rej); });
+          });
+          buffers[key].catch(function () { delete buffers[key]; });
+        }
+        return buffers[key];
+      }
+      function ramp(g, v, sec) {
+        var t = ctx.currentTime;
+        g.gain.cancelScheduledValues(t);
+        g.gain.setValueAtTime(g.gain.value, t);
+        g.gain.linearRampToValueAtTime(v, t + sec);
+      }
+      function release(key, sec) {
+        var v = voices[key];
+        if (!v) { return; }
+        delete voices[key];
+        ramp(v.gain, 0, sec);
+        window.setTimeout(function () {
+          try { v.src.stop(); } catch (err) { /* đã dừng */ }
+          v.src.disconnect(); v.gain.disconnect();
+        }, sec * 1000 + 120);
+      }
+      return {
+        on: function () {
+          if (!ctx) {
+            ctx = new AC();
+            /* iPhone: phát cả khi gạt công tắc im lặng, như thẻ <audio> */
+            try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; } } catch (err) { /* bỏ qua */ }
+          }
+          if (ctx.resume) { ctx.resume(); }
+        },
+        off: function () {
+          playing = null;
+          Object.keys(voices).forEach(function (k) { release(k, 0.4); });
+          window.setTimeout(function () { if (!musicOn && ctx && ctx.suspend) { ctx.suspend(); } }, 600);
+        },
+        fadeTo: function (key) {
+          if (key === playing) { return; }
+          playing = key;
+          Object.keys(voices).forEach(function (k) { if (k !== key) { release(k, 1.6); } });
+          load(key).then(function (buf) {
+            if (!musicOn || playing !== key || voices[key]) { return; }
+            var g = ctx.createGain();
+            g.gain.value = 0;
+            g.connect(ctx.destination);
+            var src = ctx.createBufferSource();
+            src.buffer = buf;
+            src.loop = true;
+            src.connect(g);
+            src.start(0);
+            voices[key] = { src: src, gain: g };
+            ramp(g, LEVEL, 1.4);
+          }).catch(function (err) {
+            if (window.console && console.warn) { console.warn(err); }
+            if (playing === key) { playing = null; }
+            if (key !== 'chung') { engine.fadeTo('chung'); } else { setMusic(false); }
+          });
+        },
+        pause: function () { if (ctx && ctx.suspend) { ctx.suspend(); } },
+        resume: function () { if (ctx && ctx.resume) { ctx.resume(); } }
+      };
+    }
+
+    /* Cách 2: thẻ <audio> (khi mở thẳng tệp index.html trên máy, Web Audio không đọc được tệp). */
+    function elementEngine() {
+      var els = {};
+      var playing = null;
+      function el(key) {
+        if (!els[key]) {
+          var a = key === 'chung' && audio ? audio : new Audio(TRACKS[key]);
+          a.loop = true;
+          els[key] = a;
+        }
+        return els[key];
+      }
+      function volTo(a, v, ms, thenPause) {
+        window.clearInterval(a._fade);
+        var from = a.volume;
+        var t0 = Date.now();
+        a._fade = window.setInterval(function () {
+          var k = Math.min(1, (Date.now() - t0) / ms);
+          a.volume = from + (v - from) * k;
+          if (k >= 1) { window.clearInterval(a._fade); if (thenPause) { a.pause(); } }
+        }, 50);
+      }
+      return {
+        on: function () {
+          /* "mồi" mọi bản trong lúc người dùng vừa bấm, để sau này đổi bản không bị trình duyệt chặn */
+          Object.keys(TRACKS).forEach(function (k) {
+            var a = el(k);
+            if (a.paused && k !== playing) {
+              a.volume = 0;
+              var p = a.play();
+              if (p && typeof p.then === 'function') { p.then(function () { if (k !== playing) { a.pause(); } }, function () {}); } else if (k !== playing) { a.pause(); }
+            }
+          });
+        },
+        off: function () {
+          playing = null;
+          Object.keys(els).forEach(function (k) { volTo(els[k], 0, 400, true); });
+        },
+        fadeTo: function (key) {
+          if (key === playing) { return; }
+          playing = key;
+          Object.keys(els).forEach(function (k) { if (k !== key && !els[k].paused) { volTo(els[k], 0, 1400, true); } });
+          var a = el(key);
+          if (a.paused) {
+            var p = a.play();
+            if (p && typeof p.catch === 'function') { p.catch(function () { if (playing === key) { setMusic(false); } }); }
+          }
+          volTo(a, LEVEL, 1400);
+        },
+        pause: function () { if (playing && els[playing]) { els[playing].pause(); } },
+        resume: function () { if (playing && els[playing]) { els[playing].play(); } }
+      };
+    }
+
     function syncMusic() {
-      var on = !!audio && !audio.paused;
       musicButtons.forEach(function (b) {
-        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.setAttribute('aria-pressed', musicOn ? 'true' : 'false');
         var state = $('[data-music-state]', b);
-        if (state) { state.textContent = on ? 'Đang bật' : 'Đang tắt'; }
+        if (state) { state.textContent = musicOn ? 'Đang bật' : 'Đang tắt'; }
       });
     }
-    if (audio) {
-      audio.volume = 0.28;
-      audio.addEventListener('play', syncMusic);
-      audio.addEventListener('pause', syncMusic);
+    function setMusic(on) {
+      if (on === musicOn) { return; }
+      musicOn = on;
+      if (on) { engine.on(); musicFollow(true); } else { window.clearTimeout(followTimer); engine.off(); }
+      syncMusic();
+    }
+
+    if (audio && musicButtons.length) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      engine = AC && window.fetch && window.location.protocol !== 'file:' ? webAudioEngine(AC) : elementEngine();
       musicButtons.forEach(function (b) {
-        b.addEventListener('click', function () {
-          if (audio.paused) {
-            var started = audio.play();
-            if (started && typeof started.catch === 'function') { started.catch(syncMusic); }
-          } else {
-            audio.pause();
-          }
-        });
+        b.addEventListener('click', function () { setMusic(!musicOn); });
+      });
+      /* tạm dừng khi chuyển sang ứng dụng/thẻ khác, phát tiếp khi quay lại */
+      document.addEventListener('visibilitychange', function () {
+        if (!musicOn) { return; }
+        if (document.hidden) { engine.pause(); } else { engine.resume(); }
+      });
+      /* thẻ gói nào đang ở giữa màn hình */
+      var cards = $$('#cac-goi-kham article[id^="goi-"]');
+      if ('IntersectionObserver' in window) {
+        var cardSpy = new IntersectionObserver(function (entries) {
+          entries.forEach(function (en) {
+            var k = en.target.id.replace(/^goi-/, '');
+            var at = cardsHere.indexOf(k);
+            if (en.isIntersecting && at < 0) { cardsHere.push(k); }
+            if (!en.isIntersecting && at >= 0) { cardsHere.splice(at, 1); }
+          });
+          musicFollow();
+        }, { rootMargin: '-45% 0px -45% 0px', threshold: 0 });
+        cards.forEach(function (c) { cardSpy.observe(c); });
+      }
+      cards.forEach(function (c) {
+        var k = c.id.replace(/^goi-/, '');
+        c.addEventListener('pointerenter', function (ev) { if (ev.pointerType === 'mouse') { cardHover = k; musicFollow(); } });
+        c.addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'mouse' && cardHover === k) { cardHover = null; musicFollow(); } });
       });
       syncMusic();
     }

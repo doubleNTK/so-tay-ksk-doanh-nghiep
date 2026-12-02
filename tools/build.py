@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # ---------------------------------------------------------------- Cấu hình chung
 SITE_URL = 'https://doublentk.github.io/so-tay-ksk-doanh-nghiep/'   # đổi khi chuyển tên miền
 CLINIC = 'Phòng khám Đa khoa Hoàng Gia'
-UNIT = 'Trung tâm Y khoa Chuyên sâu Hoàng Gia'
+UNIT = 'Trung tâm Y khoa Chuyên sâu'
 FULL_NAME = CLINIC + ' – ' + UNIT
 HOTLINE = '1800 1066'
 TEL = 'tel:18001066'
